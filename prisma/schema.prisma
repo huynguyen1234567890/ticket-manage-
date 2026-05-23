@@ -1,0 +1,133 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ConcertStatus {
+  UPCOMING
+  ENDED
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+enum Ticket_name{
+  VIP
+  STANDER
+}
+
+model User {
+  id        String   @id @default(uuid()) 
+  username  String   @unique
+  password  String
+  role      Role     @default(USER)
+  phone     String   @unique
+  email     String   @unique
+
+  bookings  Booking[]
+  tickets   Ticket[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Concert {
+  id          Int          @id @default(autoincrement()) 
+  name        String       @unique
+  startTime   DateTime
+  location    String
+  status      ConcertStatus @default(UPCOMING)
+
+  ticketTypes TicketType[]
+  bookings    Booking[]
+  tickets     Ticket[]
+
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model TicketType {
+  id            Int      @id @default(autoincrement()) 
+  concertId     Int      // Giữ Int theo Concert
+  name          Ticket_name
+  price         Int
+  totalQuantity Int
+  soldQuantity  Int      @default(0)
+
+  concert       Concert  @relation(fields: [concertId], references: [id], onDelete: Cascade)
+  tickets       Ticket[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([concertId, name])
+}
+
+model Booking {
+  id         String   @id @default(uuid()) 
+  userId     String   // Đổi sang String để khớp với User.id
+  concertId  Int      // Giữ Int theo Concert.id
+  voucherId  Int?     // Giữ Int theo Voucher.id
+  count     Int
+  ticket_typ Ticket_name
+  totalPrice Int
+  paidAt     DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id])
+  concert    Concert  @relation(fields: [concertId], references: [id])
+  voucher    Voucher? @relation(fields: [voucherId], references: [id])
+  tickets    Ticket[]
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Ticket {
+  id           String     @id @default(uuid()) 
+  bookingId    String     // Đổi sang String khớp với Booking.id
+  ticketTypeId Int        // Giữ Int khớp với TicketType.id
+  userId       String     // Đổi sang String khớp với User.id
+  concertId    Int        // Giữ Int khớp với Concert.id
+  price        Int
+
+  booking      Booking    @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  ticketType   TicketType @relation(fields: [ticketTypeId], references: [id])
+  user         User       @relation(fields: [userId], references: [id])
+  concert      Concert    @relation(fields: [concertId], references: [id])
+
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Voucher {
+  id            Int          @id @default(autoincrement()) 
+  code          String       @unique
+  discountType  DiscountType
+  discountValue Int
+  quantity      Int
+  usedQuantity  Int          @default(0)
+  expiredAt     DateTime
+
+  bookings      Booking[]
+
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
